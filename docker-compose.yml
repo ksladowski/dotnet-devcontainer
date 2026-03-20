@@ -1,0 +1,79 @@
+services:
+  dotnet-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: dotnet-dev:latest
+    container_name: dotnet-dev
+
+    userns_mode: keep-id:uid=1000,gid=1000
+
+    environment:
+      - NVIM_CONFIG_REPO=${NVIM_CONFIG_REPO}
+      - DOCKER_HOST=unix:///var/run/podman/podman.sock
+
+    ports:
+      - "18888:18888"      # Aspire Dashboard
+      - "8080-8099:8080-8099"  # App ports
+      - "4317:4317"        # OTLP gRPC
+      - "4318:4318"        # OTLP HTTP
+
+    volumes:
+      - type: bind
+        source: ${PODMAN_SOCK_PATH:-/run/user/1000/podman/podman.sock}
+        target: /var/run/podman/podman.sock
+        bind:
+          selinux: z
+
+      - type: bind
+        source: ${HOME}/.ssh
+        target: /home/ubuntu/.ssh
+        read_only: true
+
+      - type: volume
+        source: workspace
+        target: /home/ubuntu/src
+
+      - type: volume
+        source: nvim-config
+        target: /home/ubuntu/.config/nvim
+
+      - type: volume
+        source: nvim-data
+        target: /home/ubuntu/.local/share/nvim
+
+      - type: volume
+        source: dotnet-data
+        target: /home/ubuntu/.dotnet
+
+      - type: volume
+        source: cache
+        target: /home/ubuntu/.cache
+
+    working_dir: /home/ubuntu/src
+    stdin_open: true
+    tty: true
+
+    security_opt:
+      - label=disable
+
+    user: "1000:1000"
+
+    command: >
+      bash -c "
+        echo 'Waiting for Podman socket...';
+        sleep 2;
+        /entrypoint.sh && exec bash
+      "
+
+volumes:
+  workspace:
+    name: workspace
+  nvim-config:
+    name: nvim-config
+  nvim-data:
+    name: nvim-data
+  dotnet-data:
+    name: dotnet-data
+  cache:
+    name: cache
